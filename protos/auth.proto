@@ -1,0 +1,39 @@
+syntax = "proto3";
+package auth;
+
+service AuthService {
+  rpc VerifyToken(VerifyTokenRequest) returns (VerifyTokenResponse);
+  rpc VerifyApiKey(VerifyApiKeyRequest) returns (VerifyApiKeyResponse);
+  rpc GetUser(GetUserRequest) returns (UserResponse);
+}
+
+message VerifyTokenRequest {
+  string token = 1;
+}
+
+message VerifyTokenResponse {
+  bool valid = 1;
+  string user_id = 2;
+  string role = 3;
+}
+
+message VerifyApiKeyRequest {
+  string api_key = 1;
+}
+
+message VerifyApiKeyResponse {
+  bool valid = 1;
+  string user_id = 2;
+  repeated string scopes = 3;
+}
+
+message GetUserRequest {
+  string user_id = 1;
+}
+
+message UserResponse {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  string role = 4;
+}

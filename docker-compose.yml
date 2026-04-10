@@ -1,0 +1,245 @@
+version: '3.9'
+
+services:
+  # ─── Databases ───
+  postgres-auth:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-auth_secret_password}
+    ports: ["5432:5432"]
+    volumes: [auth-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-events:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: events_db
+      POSTGRES_USER: events_user
+      POSTGRES_PASSWORD: ${EVENTS_DB_PASSWORD:-events_secret_password}
+    ports: ["5433:5432"]
+    volumes: [events-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U events_user -d events_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-locations:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_DB: locations_db
+      POSTGRES_USER: locations_user
+      POSTGRES_PASSWORD: ${LOCATIONS_DB_PASSWORD:-locations_secret_password}
+    ports: ["5434:5432"]
+    volumes: [locations-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U locations_user -d locations_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-attendance:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: attendance_db
+      POSTGRES_USER: attendance_user
+      POSTGRES_PASSWORD: ${ATTENDANCE_DB_PASSWORD:-attendance_secret_password}
+    ports: ["5435:5432"]
+    volumes: [attendance-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U attendance_user -d attendance_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-notifications:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: notifications_db
+      POSTGRES_USER: notifications_user
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-notifications_secret_password}
+    ports: ["5436:5432"]
+    volumes: [notifications-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications_user -d notifications_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-payments:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payments_db
+      POSTGRES_USER: payments_user
+      POSTGRES_PASSWORD: ${PAYMENTS_DB_PASSWORD:-payments_secret_password}
+    ports: ["5437:5432"]
+    volumes: [payments-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments_user -d payments_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Infrastructure ───
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: redis-server --appendonly yes
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nats:
+    image: nats:2.10-alpine
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: --jetstream --store_dir /data
+    volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Services ───
+  api-gateway:
+    build: ./services/api-gateway
+    ports: ["4000:4000"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      event-service:
+        condition: service_started
+      location-service:
+        condition: service_started
+      attendance-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      GATEWAY_PORT: 4000
+      REDIS_URL: redis://redis:6379
+      AUTH_GRPC_URL: auth-service:50051
+      AUTH_SERVICE_URL: http://auth-service:4001/graphql
+      EVENT_SERVICE_URL: http://event-service:4002/graphql
+      LOCATION_SERVICE_URL: http://location-service:4003/graphql
+      ATTENDANCE_SERVICE_URL: http://attendance-service:4004/graphql
+      NOTIFICATION_SERVICE_URL: http://notification-service:4005/graphql
+      PAYMENT_SERVICE_URL: http://payment-service:4006/graphql
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+
+  auth-service:
+    build: ./services/auth-service
+    ports: ["4001:4001", "50051:50051"]
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://auth_user:${AUTH_DB_PASSWORD:-auth_secret_password}@postgres-auth:5432/auth_db
+      NATS_URL: nats://nats:4222
+      JWT_PRIVATE_KEY_PATH: /app/keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /app/keys/public.pem
+      BCRYPT_ROUNDS: 12
+      PORT: 4001
+      GRPC_PORT: 50051
+
+  event-service:
+    build: ./services/event-service
+    ports: ["4002:4002"]
+    depends_on:
+      postgres-events:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://events_user:${EVENTS_DB_PASSWORD:-events_secret_password}@postgres-events:5432/events_db
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+      PORT: 4002
+
+  location-service:
+    build: ./services/location-service
+    ports: ["4003:4003"]
+    depends_on:
+      postgres-locations:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://locations_user:${LOCATIONS_DB_PASSWORD:-locations_secret_password}@postgres-locations:5432/locations_db
+      NATS_URL: nats://nats:4222
+      PORT: 4003
+
+  attendance-service:
+    build: ./services/attendance-service
+    ports: ["4004:4004"]
+    depends_on:
+      postgres-attendance:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://attendance_user:${ATTENDANCE_DB_PASSWORD:-attendance_secret_password}@postgres-attendance:5432/attendance_db
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+      PORT: 4004
+
+  notification-service:
+    build: ./services/notification-service
+    ports: ["4005:4005"]
+    depends_on:
+      postgres-notifications:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://notifications_user:${NOTIFICATIONS_DB_PASSWORD:-notifications_secret_password}@postgres-notifications:5432/notifications_db
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+      PORT: 4005
+
+  payment-service:
+    build: ./services/payment-service
+    ports: ["4006:4006"]
+    depends_on:
+      postgres-payments:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://payments_user:${PAYMENTS_DB_PASSWORD:-payments_secret_password}@postgres-payments:5432/payments_db
+      NATS_URL: nats://nats:4222
+      PORT: 4006
+
+volumes:
+  auth-data:
+  events-data:
+  locations-data:
+  attendance-data:
+  notifications-data:
+  payments-data:
+  redis-data:
+  nats-data:

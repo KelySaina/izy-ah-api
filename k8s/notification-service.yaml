@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: eventhub
+  labels:
+    app: notification-service
+    app.kubernetes.io/part-of: eventhub
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "4005"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: notification-service
+          image: ghcr.io/OWNER/eventhub-notification-service:latest
+          ports:
+            - containerPort: 4005
+              name: http
+          envFrom:
+            - configMapRef:
+                name: eventhub-config
+            - secretRef:
+                name: eventhub-secrets
+          env:
+            - name: PORT
+              value: "4005"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: eventhub-secrets
+                  key: NOTIFICATIONS_DB_URL
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4005
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 4005
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: eventhub
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 4005
+      targetPort: 4005
+      name: http
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notification-service
+  namespace: eventhub
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notification-service
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

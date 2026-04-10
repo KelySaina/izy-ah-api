@@ -1,0 +1,111 @@
+name: Deploy to Production
+
+on:
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    branches: [main]
+    types: [completed]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        run: echo "IMAGE_TAG=${{ github.event.workflow_run.head_sha }}" >> $GITHUB_ENV
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.29.0'
+
+      - name: Configure Kubernetes context
+        uses: azure/k8s-set-context@v4
+        with:
+          kubeconfig: ${{ secrets.KUBE_CONFIG }}
+
+      - name: Create namespace if needed
+        run: kubectl apply -f k8s/namespace.yaml
+
+      - name: Update ConfigMap and Secrets
+        run: |
+          kubectl apply -f k8s/configmap.yaml
+          # Secrets are managed via sealed-secrets or external-secrets in production
+          # kubectl apply -f k8s/secrets.yaml  # DO NOT use for real secrets
+
+      - name: Deploy infrastructure
+        run: kubectl apply -f k8s/infrastructure.yaml
+
+      - name: Wait for infrastructure readiness
+        run: |
+          kubectl -n eventhub rollout status deployment/nats --timeout=120s
+          kubectl -n eventhub rollout status deployment/redis --timeout=120s
+
+      - name: Deploy services
+        run: |
+          SERVICES=(auth-service event-service location-service attendance-service notification-service payment-service api-gateway)
+
+          for SERVICE in "${SERVICES[@]}"; do
+            echo "Deploying $SERVICE with image tag $IMAGE_TAG..."
+            kubectl -n eventhub set image deployment/$SERVICE \
+              $SERVICE=${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/$SERVICE:${{ env.IMAGE_TAG }}
+
+            # Apply updated manifests
+            kubectl apply -f k8s/$SERVICE.yaml
+          done
+
+      - name: Wait for rollout completion
+        run: |
+          SERVICES=(auth-service event-service location-service attendance-service notification-service payment-service api-gateway)
+
+          for SERVICE in "${SERVICES[@]}"; do
+            echo "Waiting for $SERVICE rollout..."
+            kubectl -n eventhub rollout status deployment/$SERVICE --timeout=300s
+          done
+
+      - name: Run smoke tests
+        run: |
+          GATEWAY_IP=$(kubectl -n eventhub get svc api-gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+
+          # Health check
+          echo "Checking gateway health at $GATEWAY_IP:4000..."
+          curl -sf "http://$GATEWAY_IP:4000/health" || exit 1
+          curl -sf "http://$GATEWAY_IP:4000/health/ready" || exit 1
+
+          # GraphQL introspection check
+          curl -sf "http://$GATEWAY_IP:4000/graphql" \
+            -H 'Content-Type: application/json' \
+            -d '{"query":"{ __typename }"}' || exit 1
+
+          echo "Smoke tests passed!"
+
+      - name: Notify on success
+        if: success()
+        run: echo "::notice::Deployment of ${{ env.IMAGE_TAG }} to production completed successfully"
+
+      - name: Rollback on failure
+        if: failure()
+        run: |
+          echo "::error::Deployment failed, initiating rollback..."
+          SERVICES=(auth-service event-service location-service attendance-service notification-service payment-service api-gateway)
+
+          for SERVICE in "${SERVICES[@]}"; do
+            kubectl -n eventhub rollout undo deployment/$SERVICE
+          done
+
+          echo "::error::Rollback completed. Previous version restored."

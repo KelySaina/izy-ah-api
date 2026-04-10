@@ -1,0 +1,336 @@
+version: '3.8'
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  deploy:
+    resources:
+      limits:
+        cpus: '1.0'
+        memory: 512M
+      reservations:
+        cpus: '0.25'
+        memory: 128M
+
+services:
+  # ── Infrastructure ─────────────────────────────────────────────
+  postgres-auth:
+    <<: *service-defaults
+    image: postgres:16-alpine
+    volumes:
+      - pg-auth-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-events:
+    <<: *service-defaults
+    image: postgres:16-alpine
+    volumes:
+      - pg-events-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: events
+      POSTGRES_USER: events
+      POSTGRES_PASSWORD: ${EVENTS_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U events"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-locations:
+    <<: *service-defaults
+    image: postgis/postgis:16-3.4-alpine
+    volumes:
+      - pg-locations-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: locations
+      POSTGRES_USER: locations
+      POSTGRES_PASSWORD: ${LOCATIONS_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U locations"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-attendance:
+    <<: *service-defaults
+    image: postgres:16-alpine
+    volumes:
+      - pg-attendance-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: attendance
+      POSTGRES_USER: attendance
+      POSTGRES_PASSWORD: ${ATTENDANCE_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U attendance"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-notifications:
+    <<: *service-defaults
+    image: postgres:16-alpine
+    volumes:
+      - pg-notifications-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-payments:
+    <<: *service-defaults
+    image: postgres:16-alpine
+    volumes:
+      - pg-payments-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: ${PAYMENTS_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    <<: *service-defaults
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nats:
+    <<: *service-defaults
+    image: nats:2.10-alpine
+    command: "--jetstream --store_dir /data"
+    volumes:
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Application Services ───────────────────────────────────────
+  api-gateway:
+    <<: *service-defaults
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-api-gateway:${IMAGE_TAG:-latest}
+    ports:
+      - "${GATEWAY_PORT:-4000}:4000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+      location-service:
+        condition: service_healthy
+      attendance-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      GATEWAY_PORT: "4000"
+      AUTH_SERVICE_URL: http://auth-service:4001/graphql
+      EVENT_SERVICE_URL: http://event-service:4002/graphql
+      LOCATION_SERVICE_URL: http://location-service:4003/graphql
+      ATTENDANCE_SERVICE_URL: http://attendance-service:4004/graphql
+      NOTIFICATION_SERVICE_URL: http://notification-service:4005/graphql
+      PAYMENT_SERVICE_URL: http://payment-service:4006/graphql
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    <<: *service-defaults
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-auth-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4001"
+      GRPC_PORT: "50051"
+      DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD}@postgres-auth:5432/auth?schema=public
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  event-service:
+    <<: *service-defaults
+    build:
+      context: ./services/event-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-event-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-events:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4002"
+      DATABASE_URL: postgresql://events:${EVENTS_DB_PASSWORD}@postgres-events:5432/events?schema=public
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  location-service:
+    <<: *service-defaults
+    build:
+      context: ./services/location-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-location-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-locations:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4003"
+      DATABASE_URL: postgresql://locations:${LOCATIONS_DB_PASSWORD}@postgres-locations:5432/locations?schema=public
+      NATS_URL: nats://nats:4222
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  attendance-service:
+    <<: *service-defaults
+    build:
+      context: ./services/attendance-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-attendance-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-attendance:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4004"
+      DATABASE_URL: postgresql://attendance:${ATTENDANCE_DB_PASSWORD}@postgres-attendance:5432/attendance?schema=public
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-service:
+    <<: *service-defaults
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-notification-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-notifications:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4005"
+      DATABASE_URL: postgresql://notifications:${NOTIFICATIONS_DB_PASSWORD}@postgres-notifications:5432/notifications?schema=public
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4005/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  payment-service:
+    <<: *service-defaults
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    image: ghcr.io/${GITHUB_OWNER:-local}/eventhub-payment-service:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres-payments:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4006"
+      DATABASE_URL: postgresql://payments:${PAYMENTS_DB_PASSWORD}@postgres-payments:5432/payments?schema=public
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:4006/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pg-auth-data:
+  pg-events-data:
+  pg-locations-data:
+  pg-attendance-data:
+  pg-notifications-data:
+  pg-payments-data:
+  redis-data:
+  nats-data:

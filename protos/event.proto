@@ -1,0 +1,24 @@
+syntax = "proto3";
+package event;
+
+service EventService {
+  rpc GetEventDetails(GetEventDetailsRequest) returns (EventDetailsResponse);
+}
+
+message GetEventDetailsRequest {
+  string event_id = 1;
+}
+
+message EventDetailsResponse {
+  string id = 1;
+  string title = 2;
+  string status = 3;
+  string pricing_type = 4;
+  double price = 5;
+  string currency = 6;
+  int32 min_attendees = 7;
+  optional int32 max_attendees = 8;
+  int32 current_attendees = 9;
+  string organizer_id = 10;
+  string location_id = 11;
+}

@@ -1,0 +1,37 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LocationType {
+  INDOOR
+  OUTDOOR
+  VIRTUAL
+  HYBRID
+}
+
+model Location {
+  id         String       @id @default(uuid()) @db.Uuid
+  name       String       @db.VarChar(500)
+  address    String       @db.VarChar(1000)
+  city       String       @db.VarChar(255)
+  country    String       @db.VarChar(3)
+  postalCode String?      @map("postal_code") @db.VarChar(20)
+  latitude   Float
+  longitude  Float
+  placeId    String?      @map("place_id") @db.VarChar(255)
+  type       LocationType
+  capacity   Int?
+  metadata   Json         @default("{}")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([city], name: "idx_locations_city")
+  @@index([country], name: "idx_locations_country")
+  @@index([placeId], name: "idx_locations_place_id")
+  @@map("locations")
+}

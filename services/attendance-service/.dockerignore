@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+dist
+.env
+.env.*
+*.md
+.git
+.gitignore
+.eslintrc*
+.prettierrc*
+test
+*.spec.ts
+coverage
+.nyc_output
+Dockerfile
+.dockerignore

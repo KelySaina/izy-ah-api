@@ -1,0 +1,19 @@
+syntax = "proto3";
+package location;
+
+service LocationService {
+  rpc GetLocation(GetLocationRequest) returns (LocationResponse);
+}
+
+message GetLocationRequest {
+  string location_id = 1;
+}
+
+message LocationResponse {
+  string id = 1;
+  string name = 2;
+  string city = 3;
+  string country = 4;
+  double latitude = 5;
+  double longitude = 6;
+}

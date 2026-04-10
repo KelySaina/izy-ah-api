@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PricingType {
+  FREE
+  COTISATION
+  PAF
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  NA
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  attendanceId    String        @map("attendance_id") @db.Uuid
+  eventId         String        @map("event_id") @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @db.VarChar(3)
+  pricingType     PricingType   @map("pricing_type")
+  status          PaymentStatus @default(PENDING)
+  paymentProvider String?       @map("payment_provider") @db.VarChar(50)
+  providerRef     String?       @map("provider_ref") @db.VarChar(255)
+  refundAmount    Decimal?      @map("refund_amount") @db.Decimal(10, 2)
+  refundReason    String?       @map("refund_reason") @db.Text
+  metadata        Json          @default("{}")
+  paidAt          DateTime?     @map("paid_at") @db.Timestamptz()
+  refundedAt      DateTime?     @map("refunded_at") @db.Timestamptz()
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([attendanceId], name: "idx_payments_attendance_id")
+  @@index([eventId], name: "idx_payments_event_id")
+  @@index([userId], name: "idx_payments_user_id")
+  @@map("payments")
+}

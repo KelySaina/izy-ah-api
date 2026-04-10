@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventType {
+  CONCERT
+  MEETUP
+  WORKSHOP
+  PARTY
+  CONFERENCE
+  SPORT
+  FESTIVAL
+  OTHER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+  POSTPONED
+  CONFIRMED
+}
+
+enum PricingType {
+  FREE
+  COTISATION
+  PAF
+}
+
+model Event {
+  id               String      @id @default(uuid()) @db.Uuid
+  title            String      @db.VarChar(500)
+  description      String?     @db.Text
+  slug             String      @unique @db.VarChar(500)
+  type             EventType
+  status           EventStatus @default(DRAFT)
+  startDate        DateTime    @map("start_date") @db.Timestamptz()
+  endDate          DateTime?   @map("end_date") @db.Timestamptz()
+  recurrence       Json?
+  locationId       String      @map("location_id") @db.Uuid
+  organizerId      String      @map("organizer_id") @db.Uuid
+  minAttendees     Int         @default(1) @map("min_attendees")
+  maxAttendees     Int?        @map("max_attendees")
+  currentAttendees Int         @default(0) @map("current_attendees")
+  pricingType      PricingType @default(FREE) @map("pricing_type")
+  price            Decimal?    @db.Decimal(10, 2)
+  currency         String      @default("EUR") @db.VarChar(3)
+  tags             String[]
+  images           Json        @default("[]")
+  metadata         Json        @default("{}")
+  isPublic         Boolean     @default(true) @map("is_public")
+  cancelledReason  String?     @map("cancelled_reason") @db.Text
+  deletedAt        DateTime?   @map("deleted_at") @db.Timestamptz()
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([slug], name: "idx_events_slug")
+  @@index([type], name: "idx_events_type")
+  @@index([status], name: "idx_events_status")
+  @@index([startDate], name: "idx_events_start_date")
+  @@index([locationId], name: "idx_events_location_id")
+  @@index([organizerId], name: "idx_events_organizer_id")
+  @@index([pricingType], name: "idx_events_pricing_type")
+  @@map("events")
+}
