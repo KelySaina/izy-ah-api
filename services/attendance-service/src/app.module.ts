@@ -1,11 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloFederationDriver, ApolloFederationDriverConfig } from '@nestjs/apollo';
 import { AttendanceModule } from './attendance/attendance.module';
+import { GrpcClientModule } from './grpc/grpc-client.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { NatsModule } from './nats/nats.module';
 import { HealthModule } from './health/health.module';
+import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
 
 @Module({
   imports: [
@@ -17,8 +19,13 @@ import { HealthModule } from './health/health.module';
     }),
     PrismaModule,
     NatsModule,
+    GrpcClientModule,
     AttendanceModule,
     HealthModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+  }
+}

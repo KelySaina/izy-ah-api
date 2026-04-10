@@ -78,11 +78,24 @@ export class WebhooksService {
     });
 
     for (const webhook of webhooks) {
-      await this.dispatchWebhook(webhook, eventType, payload);
+      // Fire-and-forget with retry — don't block other webhooks
+      this.dispatchWithRetry(webhook, eventType, payload).catch(() => {});
     }
   }
 
-  private async dispatchWebhook(webhook: any, eventType: string, payload: any) {
+  private readonly RETRY_DELAYS_MS = [1000, 30000, 300000]; // 1s, 30s, 5min
+
+  private async dispatchWithRetry(webhook: any, eventType: string, payload: any, attempt = 0): Promise<void> {
+    const success = await this.dispatchWebhook(webhook, eventType, payload);
+
+    if (!success && attempt < this.RETRY_DELAYS_MS.length) {
+      const delay = this.RETRY_DELAYS_MS[attempt];
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return this.dispatchWithRetry(webhook, eventType, payload, attempt + 1);
+    }
+  }
+
+  private async dispatchWebhook(webhook: any, eventType: string, payload: any): Promise<boolean> {
     const body = JSON.stringify({
       event: eventType,
       timestamp: new Date().toISOString(),
@@ -127,8 +140,10 @@ export class WebhooksService {
           where: { id: webhook.id },
           data: { failureCount: 0, lastTriggered: new Date() },
         });
+        return true;
       } else {
         await this.incrementFailureCount(webhook.id);
+        return false;
       }
     } catch (error) {
       const durationMs = Date.now() - startTime;
@@ -145,6 +160,7 @@ export class WebhooksService {
       });
 
       await this.incrementFailureCount(webhook.id);
+      return false;
     }
   }
 

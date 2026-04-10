@@ -9,10 +9,14 @@ import { AttendanceStatus } from '@eventhub/shared-types';
 import { RolesGuard, Roles } from '../auth/roles.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { IdempotencyInterceptor } from '@eventhub/shared-utils';
+import { EventGrpcClient } from '../grpc/event-grpc.client';
 
 @Resolver(() => Attendance)
 export class AttendanceResolver {
-  constructor(private readonly attendanceService: AttendanceService) {}
+  constructor(
+    private readonly attendanceService: AttendanceService,
+    private readonly eventGrpcClient: EventGrpcClient,
+  ) {}
 
   @Mutation(() => Attendance)
   @UseInterceptors(IdempotencyInterceptor)
@@ -21,7 +25,8 @@ export class AttendanceResolver {
     @CurrentUser() user?: { userId: string },
   ): Promise<Attendance> {
     const userId = user?.userId || 'placeholder-user-id';
-    const maxAttendees = null; // would be fetched via gRPC from event-service
+    const eventDetails = await this.eventGrpcClient.getEventDetails(eventId);
+    const maxAttendees = eventDetails.max_attendees ?? null;
     return this.attendanceService.attendEvent(eventId, userId, maxAttendees) as any;
   }
 

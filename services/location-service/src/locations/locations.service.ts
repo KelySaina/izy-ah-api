@@ -121,24 +121,21 @@ export class LocationsService {
   }
 
   async findNearby(latitude: number, longitude: number, radiusKm: number, first: number = 20) {
-    // Use Prisma raw query for PostGIS-like distance calculation
-    // For full PostGIS, use ST_DWithin. Here we use Haversine approximation.
     const radiusMeters = radiusKm * 1000;
 
     const locations: any[] = await this.prisma.$queryRaw`
       SELECT *,
-        (6371000 * acos(
-          cos(radians(${latitude})) * cos(radians(latitude)) *
-          cos(radians(longitude) - radians(${longitude})) +
-          sin(radians(${latitude})) * sin(radians(latitude))
-        )) as distance_meters
+        ST_Distance(
+          coordinates::geography,
+          ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography
+        ) as distance_meters
       FROM locations
-      WHERE (6371000 * acos(
-          cos(radians(${latitude})) * cos(radians(latitude)) *
-          cos(radians(longitude) - radians(${longitude})) +
-          sin(radians(${latitude})) * sin(radians(latitude))
-        )) <= ${radiusMeters}
-      ORDER BY distance_meters ASC
+      WHERE ST_DWithin(
+        coordinates::geography,
+        ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography,
+        ${radiusMeters}
+      )
+      ORDER BY coordinates::geography <-> ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography
       LIMIT ${first}
     `;
 

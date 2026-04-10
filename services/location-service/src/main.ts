@@ -2,8 +2,10 @@ import { initTracing } from '@eventhub/shared-utils/src/tracing';
 initTracing('location-service');
 
 import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import { join } from 'path';
 import { AppModule } from './app.module';
 import { PinoLogger } from '@eventhub/shared-utils/src/logger';
 import { formatMetrics } from '@eventhub/shared-utils/src/metrics';
@@ -24,5 +26,17 @@ async function bootstrap() {
   const port = process.env.PORT || 4003;
   await app.listen(port);
   logger.log(`Location service running on port ${port}`);
+
+  const grpcPort = process.env.GRPC_PORT || '50053';
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.GRPC,
+    options: {
+      package: 'location',
+      protoPath: join(__dirname, '../../../protos/location.proto'),
+      url: `0.0.0.0:${grpcPort}`,
+    },
+  });
+  await app.startAllMicroservices();
+  logger.log(`Location gRPC service running on port ${grpcPort}`);
 }
 bootstrap();

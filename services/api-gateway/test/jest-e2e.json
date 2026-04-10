@@ -1,0 +1,13 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.ts$": "ts-jest"
+  },
+  "testEnvironment": "node",
+  "moduleNameMapper": {
+    "^@eventhub/shared-utils(.*)$": "<rootDir>/../../packages/shared-utils/src$1",
+    "^@eventhub/shared-types(.*)$": "<rootDir>/../../packages/shared-types/src$1"
+  }
+}

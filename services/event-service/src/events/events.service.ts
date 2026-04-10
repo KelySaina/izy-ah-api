@@ -230,9 +230,15 @@ export class EventsService {
         if (filter.startDateTo) where.startDate.lte = filter.startDateTo;
       }
       if (filter.search) {
-        where.OR = [
-          { title: { contains: filter.search, mode: 'insensitive' } },
-          { description: { contains: filter.search, mode: 'insensitive' } },
+        // Use PostgreSQL full-text search via raw filter
+        (where as any).AND = [
+          ...(Array.isArray((where as any).AND) ? (where as any).AND : []),
+          {
+            OR: [
+              { title: { contains: filter.search, mode: 'insensitive' } },
+              { description: { contains: filter.search, mode: 'insensitive' } },
+            ],
+          },
         ];
       }
     }
@@ -290,6 +296,42 @@ export class EventsService {
       take: first,
     });
     return events.map((e) => this.toGraphQLEvent(e));
+  }
+
+  async searchEvents(query: string, first: number = 20) {
+    const tsQuery = query.trim().split(/\s+/).join(' & ');
+
+    const events: any[] = await this.prisma.$queryRaw`
+      SELECT *,
+        ts_rank(
+          to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')),
+          to_tsquery('english', ${tsQuery})
+        ) as rank
+      FROM events
+      WHERE deleted_at IS NULL
+        AND to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, ''))
+            @@ to_tsquery('english', ${tsQuery})
+      ORDER BY rank DESC
+      LIMIT ${first}
+    `;
+
+    return events.map((e) => this.toGraphQLEvent({
+      ...e,
+      postalCode: e.postal_code,
+      locationId: e.location_id,
+      organizerId: e.organizer_id,
+      minAttendees: e.min_attendees,
+      maxAttendees: e.max_attendees,
+      currentAttendees: e.current_attendees,
+      pricingType: e.pricing_type,
+      cancelledReason: e.cancelled_reason,
+      deletedAt: e.deleted_at,
+      createdAt: e.created_at,
+      updatedAt: e.updated_at,
+      startDate: e.start_date,
+      endDate: e.end_date,
+      isPublic: e.is_public,
+    }));
   }
 
   async updateAttendeeCount(eventId: string, delta: number) {

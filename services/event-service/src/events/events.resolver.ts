@@ -47,6 +47,14 @@ export class EventsResolver {
     return this.eventsService.upcomingEvents(first) as any;
   }
 
+  @Query(() => [Event])
+  async searchEvents(
+    @Args('query') query: string,
+    @Args('first', { type: () => Int, defaultValue: 20 }) first?: number,
+  ): Promise<Event[]> {
+    return this.eventsService.searchEvents(query, first) as any;
+  }
+
   @Query(() => [EventOccurrence])
   async generateOccurrences(
     @Args('eventId') eventId: string,

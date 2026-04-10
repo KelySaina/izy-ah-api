@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloGatewayDriver, ApolloGatewayDriverConfig } from '@nestjs/apollo';
@@ -7,6 +7,7 @@ import { AuthGuardModule } from './auth/auth-guard.module';
 import { RateLimitingModule } from './rate-limiting/rate-limiting.module';
 import { HealthModule } from './health/health.module';
 import { complexityPlugin } from './complexity/complexity.plugin';
+import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
 
 @Module({
   imports: [
@@ -37,4 +38,8 @@ import { complexityPlugin } from './complexity/complexity.plugin';
     HealthModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+  }
+}

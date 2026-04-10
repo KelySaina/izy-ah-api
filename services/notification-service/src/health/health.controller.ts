@@ -1,9 +1,14 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
+import { NatsService } from '../nats/nats.service';
 
 @Controller('health')
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly nats: NatsService,
+  ) {}
 
   @Get()
   async health() {
@@ -11,13 +16,29 @@ export class HealthController {
   }
 
   @Get('ready')
-  async ready() {
+  async ready(@Res() res: Response) {
+    const checks: Record<string, string> = {};
+    let healthy = true;
+
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return { status: 'ok', database: 'connected' };
+      checks.database = 'connected';
     } catch {
-      return { status: 'error', database: 'disconnected' };
+      checks.database = 'disconnected';
+      healthy = false;
     }
+
+    try {
+      const conn = this.nats.getConnection();
+      checks.nats = conn && !conn.isClosed() ? 'connected' : 'disconnected';
+      if (checks.nats === 'disconnected') healthy = false;
+    } catch {
+      checks.nats = 'disconnected';
+      healthy = false;
+    }
+
+    const status = healthy ? 'ok' : 'error';
+    res.status(healthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json({ status, ...checks });
   }
 
   @Get('live')
