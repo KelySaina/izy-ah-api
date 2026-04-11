@@ -4,7 +4,7 @@ import { NatsService } from '../nats/nats.service';
 import { CreateLocationInput, UpdateLocationInput } from './dto/location.input';
 import { encodeCursor, decodeCursor } from '@eventhub/shared-utils';
 import { v4 as uuid } from 'uuid';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '.prisma/location-client';
 
 @Injectable()
 export class LocationsService {

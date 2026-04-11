@@ -11,11 +11,19 @@ export class EventsConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.subscribeToAttendanceCountChanged();
+    try {
+      await this.subscribeToAttendanceCountChanged();
+    } catch (error) {
+      console.warn('Failed to subscribe to attendance count changes (NATS may not be ready):', (error as Error).message);
+    }
   }
 
   private async subscribeToAttendanceCountChanged() {
     const js = this.nats.getJetStream();
+    if (!js) {
+      console.warn('JetStream not available, skipping consumer setup');
+      return;
+    }
 
     try {
       const consumer = await js.consumers.get('ATTENDANCE', 'event-service-attendance');
@@ -23,6 +31,10 @@ export class EventsConsumer implements OnModuleInit {
     } catch {
       // Consumer doesn't exist yet — create it
       const connection = this.nats.getConnection();
+      if (!connection) {
+        console.warn('NATS connection not available, skipping consumer setup');
+        return;
+      }
       const jsm = await connection.jetstreamManager();
       await jsm.consumers.add('ATTENDANCE', {
         durable_name: 'event-service-attendance',

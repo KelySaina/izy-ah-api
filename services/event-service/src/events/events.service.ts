@@ -6,7 +6,7 @@ import { EventStatus, EventSortField, SortDirection, NATS_SUBJECTS } from '@even
 import { CreateEventInput } from './dto/create-event.input';
 import { UpdateEventInput } from './dto/update-event.input';
 import { EventFilterInput, EventSortInput } from './dto/event-filter.input';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '.prisma/event-client';
 import { v4 as uuid } from 'uuid';
 
 @Injectable()

@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloFederationDriver, ApolloFederationDriverConfig } from '@nestjs/apollo';
 import { AttendanceModule } from './attendance/attendance.module';
+import { EventAttendeeExtension } from './attendance/models/event-extension.model';
+import { UserAttendanceExtension } from './attendance/models/user-extension.model';
 import { GrpcClientModule } from './grpc/grpc-client.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { NatsModule } from './nats/nats.module';
@@ -16,6 +18,9 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
       driver: ApolloFederationDriver,
       autoSchemaFile: { federation: 2 },
       playground: process.env.NODE_ENV !== 'production',
+      buildSchemaOptions: {
+        orphanedTypes: [EventAttendeeExtension, UserAttendanceExtension],
+      },
     }),
     PrismaModule,
     NatsModule,

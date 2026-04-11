@@ -16,4 +16,8 @@ export class NatsService implements OnModuleInit, OnModuleDestroy {
   async publish(subject: string, data: unknown): Promise<void> {
     await this.js.publish(subject, new TextEncoder().encode(JSON.stringify(data)));
   }
+
+  getConnection(): NatsConnection | null {
+    return this.connection ?? null;
+  }
 }

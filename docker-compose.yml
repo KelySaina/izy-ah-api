@@ -101,7 +101,7 @@ services:
     ports:
       - "14222:4222"
       - "18222:8222"
-    command: --jetstream --store_dir /data
+    command: --jetstream --store_dir /data -m 8222
     volumes: [nats-data:/data]
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]

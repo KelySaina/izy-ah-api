@@ -4,6 +4,7 @@ import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloFederationDriver, ApolloFederationDriverConfig } from '@nestjs/apollo';
 import { EventsModule } from './events/events.module';
 import { RecurrenceModule } from './recurrence/recurrence.module';
+import { UserExtension } from './events/models/user-extension.model';
 import { GrpcModule } from './grpc/grpc.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { NatsModule } from './nats/nats.module';
@@ -17,6 +18,9 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
       driver: ApolloFederationDriver,
       autoSchemaFile: { federation: 2 },
       playground: process.env.NODE_ENV !== 'production',
+      buildSchemaOptions: {
+        orphanedTypes: [UserExtension],
+      },
     }),
     PrismaModule,
     NatsModule,

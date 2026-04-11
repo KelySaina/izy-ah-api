@@ -1,10 +1,8 @@
 import { ObjectType, Field, ID, Directive } from '@nestjs/graphql';
 
-@ObjectType()
+@ObjectType('User')
 @Directive('@key(fields: "id")')
-@Directive('@extends')
 export class UserAttendanceExtension {
   @Field(() => ID)
-  @Directive('@external')
   id!: string;
 }

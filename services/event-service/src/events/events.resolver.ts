@@ -84,7 +84,7 @@ export class EventsResolver {
     @Args('input') input: UpdateEventInput,
     @CurrentUser() user?: { userId: string },
   ): Promise<Event> {
-    return this.eventsService.update(id, input, user?.userId) as any;
+    return this.eventsService.update(id, input) as any;
   }
 
   @Mutation(() => Boolean)
@@ -94,7 +94,7 @@ export class EventsResolver {
     @Args('id') id: string,
     @CurrentUser() user?: { userId: string },
   ): Promise<boolean> {
-    return this.eventsService.delete(id, user?.userId);
+    return this.eventsService.delete(id);
   }
 
   @Mutation(() => Event)

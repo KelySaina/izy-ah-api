@@ -17,9 +17,6 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
       driver: ApolloFederationDriver,
       autoSchemaFile: { federation: 2 },
       playground: process.env.NODE_ENV !== 'production',
-      subscriptions: {
-        'graphql-ws': true,
-      },
     }),
     PrismaModule,
     NatsModule,
