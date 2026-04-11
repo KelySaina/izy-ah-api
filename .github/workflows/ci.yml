@@ -19,6 +19,13 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
+      # Build shared packages so their dist/ (with .d.ts) is available for type-check
+      - run: npm run build --workspace=packages/shared-types
+      - run: npm run build --workspace=packages/shared-utils
+      # Generate Prisma client for services that have a schema
+      - name: Generate Prisma client
+        if: matrix.service != 'api-gateway'
+        run: npx prisma generate --schema=services/${{ matrix.service }}/prisma/schema.prisma
       - run: npm run lint --workspace=services/${{ matrix.service }}
       - run: npm run type-check --workspace=services/${{ matrix.service }}
 
@@ -60,6 +67,8 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
+      - run: npm run build --workspace=packages/shared-types
+      - run: npm run build --workspace=packages/shared-utils
       - run: npx prisma generate --schema=services/${{ matrix.service }}/prisma/schema.prisma
       - run: npx prisma migrate deploy --schema=services/${{ matrix.service }}/prisma/schema.prisma
       - run: npm run test --workspace=services/${{ matrix.service }}
