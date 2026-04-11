@@ -12,7 +12,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository }}
 
 jobs:
   deploy:
@@ -28,6 +27,11 @@ jobs:
 
       - name: Set image tag
         run: echo "IMAGE_TAG=${{ github.event.workflow_run.head_sha }}" >> $GITHUB_ENV
+
+      - name: Lowercase image prefix
+        run: |
+          REPO="${{ github.repository }}"
+          echo "IMAGE_PREFIX=${REPO,,}" >> $GITHUB_ENV
 
       - name: Install kubectl
         uses: azure/setup-kubectl@v3
