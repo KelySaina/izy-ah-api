@@ -1,4 +1,4 @@
-import { PricingCalculator } from './pricing.calculator';
+import { PricingCalculator } from '../src/payments/pricing.calculator';
 
 describe('PricingCalculator', () => {
   let calculator: PricingCalculator;

@@ -1,4 +1,4 @@
-import { generateOccurrences, parseRRule, RRule } from './rrule.parser';
+import { generateOccurrences, parseRRule, RRule } from '../src/recurrence/rrule.parser';
 
 describe('RRule Parser', () => {
   describe('parseRRule', () => {
@@ -22,7 +22,7 @@ describe('RRule Parser', () => {
     it('should generate daily occurrences', () => {
       const rrule: RRule = { frequency: 'DAILY', interval: 1 };
       const from = new Date('2026-05-01');
-      const to = new Date('2026-05-05');
+      const to = new Date('2026-05-05T23:59:59Z');
 
       const occurrences = generateOccurrences(startDate, rrule, from, to);
       expect(occurrences.length).toBe(5);
@@ -45,7 +45,7 @@ describe('RRule Parser', () => {
         exceptions: ['2026-05-03T00:00:00Z'],
       };
       const from = new Date('2026-05-01');
-      const to = new Date('2026-05-05');
+      const to = new Date('2026-05-05T23:59:59Z');
 
       const occurrences = generateOccurrences(startDate, rrule, from, to);
       expect(occurrences.length).toBe(4);
@@ -67,7 +67,7 @@ describe('RRule Parser', () => {
     it('should generate monthly occurrences', () => {
       const rrule: RRule = { frequency: 'MONTHLY', interval: 1 };
       const from = new Date('2026-05-01');
-      const to = new Date('2026-08-01');
+      const to = new Date('2026-08-01T23:59:59Z');
 
       const occurrences = generateOccurrences(startDate, rrule, from, to);
       expect(occurrences.length).toBe(4);

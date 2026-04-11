@@ -1,4 +1,4 @@
-import { WebhooksService } from './webhooks.service';
+import { WebhooksService } from '../src/webhooks/webhooks.service';
 
 describe('WebhooksService', () => {
   let service: WebhooksService;

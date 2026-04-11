@@ -1,4 +1,4 @@
-import { AuthService } from './auth.service';
+import { AuthService } from '../src/auth/auth.service';
 
 describe('AuthService', () => {
   let service: AuthService;

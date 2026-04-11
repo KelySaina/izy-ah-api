@@ -43,7 +43,7 @@ export function generateOccurrences(
   const exceptions = new Set((rrule.exceptions || []).map((d) => new Date(d).toISOString().split('T')[0]));
   const byDays = rrule.byDay ? new Set(rrule.byDay.map((d) => DAY_MAP[d])) : null;
 
-  let current = new Date(startDate);
+  const current = new Date(startDate);
   let count = 0;
 
   while (count < maxCount) {

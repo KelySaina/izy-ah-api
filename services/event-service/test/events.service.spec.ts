@@ -1,4 +1,4 @@
-import { EventsService } from './events.service';
+import { EventsService } from '../src/events/events.service';
 
 describe('EventsService', () => {
   let service: EventsService;

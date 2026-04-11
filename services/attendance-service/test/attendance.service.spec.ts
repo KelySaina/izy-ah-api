@@ -1,4 +1,4 @@
-import { AttendanceService } from './attendance.service';
+import { AttendanceService } from '../src/attendance/attendance.service';
 
 describe('AttendanceService', () => {
   let service: AttendanceService;

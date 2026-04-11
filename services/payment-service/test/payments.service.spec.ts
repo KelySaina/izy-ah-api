@@ -1,4 +1,4 @@
-import { PaymentsService } from './payments.service';
+import { PaymentsService } from '../src/payments/payments.service';
 
 describe('PaymentsService', () => {
   let service: PaymentsService;

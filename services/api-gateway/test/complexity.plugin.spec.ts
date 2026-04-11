@@ -1,4 +1,4 @@
-import { complexityPlugin } from './complexity.plugin';
+import { complexityPlugin } from '../src/complexity/complexity.plugin';
 
 describe('Complexity Plugin', () => {
   it('should create a plugin', () => {
