@@ -131,4 +131,5 @@ export const NATS_STREAMS = {
   EVENTS: { name: 'EVENTS', subjects: ['event.>'] },
   ATTENDANCE: { name: 'ATTENDANCE', subjects: ['attendance.>'] },
   PAYMENTS: { name: 'PAYMENTS', subjects: ['payment.>'] },
+  USERS: { name: 'USERS', subjects: ['user.>'] },
 } as const;

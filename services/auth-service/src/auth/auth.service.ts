@@ -49,13 +49,15 @@ export class AuthService {
 
     const tokens = await this.generateTokens(user.id, user.role);
 
-    await this.nats.publish(NATS_SUBJECTS.USER_REGISTERED, {
+    this.nats.publish(NATS_SUBJECTS.USER_REGISTERED, {
       id: uuid(),
       type: 'user.registered',
       source: 'auth-service',
       timestamp: new Date().toISOString(),
       correlationId: uuid(),
       data: { userId: user.id, email: user.email, name: user.name },
+    }).catch((err) => {
+      console.error('Failed to publish user.registered event:', err.message);
     });
 
     return { ...tokens, user };

@@ -2,12 +2,35 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloGatewayDriver, ApolloGatewayDriverConfig } from '@nestjs/apollo';
-import { IntrospectAndCompose } from '@apollo/gateway';
+import { IntrospectAndCompose, RemoteGraphQLDataSource } from '@apollo/gateway';
 import { AuthGuardModule } from './auth/auth-guard.module';
 import { RateLimitingModule } from './rate-limiting/rate-limiting.module';
 import { HealthModule } from './health/health.module';
 import { complexityPlugin } from './complexity/complexity.plugin';
 import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
+
+class AuthenticatedDataSource extends RemoteGraphQLDataSource {
+  override willSendRequest({
+    request,
+    context,
+  }: {
+    request: any;
+    context: any;
+  }) {
+    if (context?.req?.headers) {
+      const headers = context.req.headers;
+      if (headers['authorization']) {
+        request.http.headers.set('authorization', headers['authorization']);
+      }
+      if (headers['x-api-key']) {
+        request.http.headers.set('x-api-key', headers['x-api-key']);
+      }
+      if (headers['x-correlation-id']) {
+        request.http.headers.set('x-correlation-id', headers['x-correlation-id']);
+      }
+    }
+  }
+}
 
 @Module({
   imports: [
@@ -15,6 +38,7 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
     GraphQLModule.forRoot<ApolloGatewayDriverConfig>({
       driver: ApolloGatewayDriver,
       server: {
+        context: async ({ req }: { req: any }) => ({ req }),
         plugins: [
           complexityPlugin({ maxDepth: 10, maxComplexity: 1000 }),
         ],
@@ -31,6 +55,9 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
           ],
           pollIntervalInMs: 10000,
         }),
+        buildService({ url }) {
+          return new AuthenticatedDataSource({ url });
+        },
       },
     }),
     AuthGuardModule,

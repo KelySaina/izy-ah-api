@@ -20,10 +20,12 @@ export class CreateEventInput {
   type!: EventType;
 
   @Field()
+  @IsDateString()
   startDate!: Date;
 
   @Field({ nullable: true })
   @IsOptional()
+  @IsDateString()
   endDate?: Date;
 
   @Field(() => GraphQLJSON, { nullable: true })
