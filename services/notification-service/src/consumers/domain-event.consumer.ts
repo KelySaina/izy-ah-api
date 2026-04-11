@@ -13,7 +13,9 @@ export class DomainEventConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.subscribeToAllEvents();
+    this.subscribeToAllEvents().catch(err =>
+      console.error('Failed to start domain event subscriptions:', err),
+    );
   }
 
   private async subscribeToAllEvents() {

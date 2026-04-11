@@ -11,8 +11,12 @@ export class AttendanceConsumer implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    await this.subscribeToEventCancelled();
-    await this.subscribeToPaymentCompleted();
+    this.subscribeToEventCancelled().catch(err =>
+      console.error('Failed to start event cancelled subscription:', err),
+    );
+    this.subscribeToPaymentCompleted().catch(err =>
+      console.error('Failed to start payment completed subscription:', err),
+    );
   }
 
   private async subscribeToEventCancelled() {
