@@ -7,11 +7,83 @@ on:
     branches: [main]
 
 jobs:
+  # ──────────────────────────────────────────────
+  # Detect which services have changes
+  # ──────────────────────────────────────────────
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.filter.outputs.services }}
+      services_with_prisma: ${{ steps.filter.outputs.services_with_prisma }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed services
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+
+          # On first push or force-push, diff against parent
+          if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            BASE_SHA="HEAD~1"
+          fi
+
+          CHANGED=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || echo "")
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          ALL_SERVICES='["auth-service","event-service","location-service","attendance-service","notification-service","payment-service","api-gateway"]'
+          PRISMA_SERVICES='["auth-service","event-service","location-service","attendance-service","notification-service","payment-service"]'
+
+          # Global changes that affect all services
+          GLOBAL_PATTERN="^(package\.json|package-lock\.json|tsconfig\.base\.json|\.github/workflows/ci\.yml|packages/)"
+          if echo "$CHANGED" | grep -qE "$GLOBAL_PATTERN"; then
+            echo "Global change detected — running all services"
+            echo "services=$ALL_SERVICES" >> $GITHUB_OUTPUT
+            echo "services_with_prisma=$PRISMA_SERVICES" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          # Per-service detection
+          SERVICES=()
+          PRISMA=()
+          for SVC in auth-service event-service location-service attendance-service notification-service payment-service api-gateway; do
+            if echo "$CHANGED" | grep -q "^services/$SVC/"; then
+              SERVICES+=("\"$SVC\"")
+              if [ "$SVC" != "api-gateway" ]; then
+                PRISMA+=("\"$SVC\"")
+              fi
+            fi
+          done
+
+          if [ ${#SERVICES[@]} -eq 0 ]; then
+            echo "No service changes detected"
+            echo 'services=[]' >> $GITHUB_OUTPUT
+            echo 'services_with_prisma=[]' >> $GITHUB_OUTPUT
+          else
+            SVC_JSON="[$(IFS=,; echo "${SERVICES[*]}")]"
+            PRISMA_JSON="[$(IFS=,; echo "${PRISMA[*]}")]"
+            echo "Affected services: $SVC_JSON"
+            echo "services=$SVC_JSON" >> $GITHUB_OUTPUT
+            echo "services_with_prisma=$PRISMA_JSON" >> $GITHUB_OUTPUT
+          fi
+
+  # ──────────────────────────────────────────────
+  # Lint & Type-check
+  # ──────────────────────────────────────────────
   lint:
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [auth-service, event-service, location-service, attendance-service, notification-service, payment-service, api-gateway]
+        service: ${{ fromJson(needs.changes.outputs.services) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,22 +91,24 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
-      # Build shared packages so their dist/ (with .d.ts) is available for type-check
       - run: npm run build --workspace=packages/shared-types
       - run: npm run build --workspace=packages/shared-utils
-      # Generate Prisma client for services that have a schema
       - name: Generate Prisma client
         if: matrix.service != 'api-gateway'
         run: npx prisma generate --schema=services/${{ matrix.service }}/prisma/schema.prisma
       - run: npm run lint --workspace=services/${{ matrix.service }}
       - run: npm run type-check --workspace=services/${{ matrix.service }}
 
+  # ──────────────────────────────────────────────
+  # Tests (only services with Prisma / DB)
+  # ──────────────────────────────────────────────
   test:
-    needs: lint
+    needs: [changes, lint]
+    if: needs.changes.outputs.services_with_prisma != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [auth-service, event-service, location-service, attendance-service, notification-service, payment-service]
+        service: ${{ fromJson(needs.changes.outputs.services_with_prisma) }}
     services:
       postgres:
         image: postgis/postgis:16-3.4-alpine
@@ -70,12 +144,19 @@ jobs:
       - run: npm run build --workspace=packages/shared-types
       - run: npm run build --workspace=packages/shared-utils
       - run: npx prisma generate --schema=services/${{ matrix.service }}/prisma/schema.prisma
-      # Use db push to sync schema directly (no migration files needed for CI test DB)
       - run: npx prisma db push --schema=services/${{ matrix.service }}/prisma/schema.prisma --accept-data-loss --skip-generate
       - run: npm run test --workspace=services/${{ matrix.service }}
 
+  # ──────────────────────────────────────────────
+  # Docker build & push
+  # ──────────────────────────────────────────────
   build:
-    needs: test
+    needs: [changes, lint, test]
+    if: |
+      always() &&
+      needs.changes.outputs.services != '[]' &&
+      needs.lint.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -84,7 +165,7 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        service: [auth-service, event-service, location-service, attendance-service, notification-service, payment-service, api-gateway]
+        service: ${{ fromJson(needs.changes.outputs.services) }}
     env:
       REPO_LC: ${{ github.repository }}
     steps:
