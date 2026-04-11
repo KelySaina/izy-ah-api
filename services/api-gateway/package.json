@@ -27,7 +27,8 @@
     "helmet": "^7.1.0",
     "ioredis": "^5.4.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "@eventhub/shared-utils": "*"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.3.0",
