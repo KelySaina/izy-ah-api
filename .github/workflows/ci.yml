@@ -19,9 +19,8 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
-      - run: cd services/${{ matrix.service }} && npm ci
-      - run: cd services/${{ matrix.service }} && npm run lint
-      - run: cd services/${{ matrix.service }} && npm run type-check
+      - run: npm run lint --workspace=services/${{ matrix.service }}
+      - run: npm run type-check --workspace=services/${{ matrix.service }}
 
   test:
     needs: lint
@@ -61,10 +60,9 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
-      - run: cd services/${{ matrix.service }} && npm ci
-      - run: cd services/${{ matrix.service }} && npx prisma generate
-      - run: cd services/${{ matrix.service }} && npx prisma migrate deploy
-      - run: cd services/${{ matrix.service }} && npm run test
+      - run: npx prisma generate --schema=services/${{ matrix.service }}/prisma/schema.prisma
+      - run: npx prisma migrate deploy --schema=services/${{ matrix.service }}/prisma/schema.prisma
+      - run: npm run test --workspace=services/${{ matrix.service }}
 
   build:
     needs: test
