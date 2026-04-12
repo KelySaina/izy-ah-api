@@ -27,7 +27,12 @@ export class AttendanceResolver {
     const userId = user?.userId || 'placeholder-user-id';
     const eventDetails = await this.eventGrpcClient.getEventDetails(eventId);
     const maxAttendees = eventDetails.max_attendees ?? null;
-    return this.attendanceService.attendEvent(eventId, userId, maxAttendees) as any;
+    const eventContext = {
+      pricingType: eventDetails.pricing_type,
+      price: eventDetails.price,
+      currency: eventDetails.currency,
+    };
+    return this.attendanceService.attendEvent(eventId, userId, maxAttendees, eventContext) as any;
   }
 
   @Mutation(() => Boolean)

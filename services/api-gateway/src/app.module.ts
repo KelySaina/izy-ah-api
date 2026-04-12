@@ -8,6 +8,7 @@ import { RateLimitingModule } from './rate-limiting/rate-limiting.module';
 import { HealthModule } from './health/health.module';
 import { complexityPlugin } from './complexity/complexity.plugin';
 import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
+import { AuthMiddleware } from './auth/auth.middleware';
 
 class AuthenticatedDataSource extends RemoteGraphQLDataSource {
   override willSendRequest({
@@ -27,6 +28,19 @@ class AuthenticatedDataSource extends RemoteGraphQLDataSource {
       }
       if (headers['x-correlation-id']) {
         request.http.headers.set('x-correlation-id', headers['x-correlation-id']);
+      }
+    }
+    // Forward authenticated user info to subgraphs
+    if (context?.req?.user) {
+      const user = context.req.user;
+      if (user.userId) {
+        request.http.headers.set('x-user-id', user.userId);
+      }
+      if (user.role) {
+        request.http.headers.set('x-user-role', user.role);
+      }
+      if (user.scopes) {
+        request.http.headers.set('x-user-scopes', JSON.stringify(user.scopes));
       }
     }
   }
@@ -67,6 +81,6 @@ class AuthenticatedDataSource extends RemoteGraphQLDataSource {
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+    consumer.apply(CorrelationIdMiddleware, AuthMiddleware).forRoutes('*');
   }
 }

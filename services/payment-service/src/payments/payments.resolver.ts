@@ -6,10 +6,14 @@ import { AttendancePaymentExtension } from './models/attendance-extension.model'
 import { PaymentsService } from './payments.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { IdempotencyInterceptor } from '@eventhub/shared-utils';
+import { EventGrpcClient } from '../grpc/event-grpc.client';
 
 @Resolver(() => Payment)
 export class PaymentsResolver {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly eventGrpcClient: EventGrpcClient,
+  ) {}
 
   @Query(() => PaymentConnection)
   async myPayments(
@@ -17,7 +21,8 @@ export class PaymentsResolver {
     @Args('after', { nullable: true }) after?: string,
     @CurrentUser() user?: { userId: string },
   ): Promise<PaymentConnection> {
-    const userId = user?.userId || 'placeholder-user-id';
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.paymentsService.findByUserIdPaginated(userId, first, after) as any;
   }
 
@@ -31,15 +36,21 @@ export class PaymentsResolver {
   async initiatePayment(
     @Args('attendanceId') attendanceId: string,
     @Args('paymentProvider', { nullable: true }) paymentProvider?: string,
+    @CurrentUser() user?: { userId: string },
   ): Promise<Payment> {
-    const eventId = 'placeholder-event-id';
-    const userId = 'placeholder-user-id';
-    const amount = 0;
-    const currency = 'EUR';
-    const pricingType = 'FREE';
-    return this.paymentsService.initiatePayment(
-      attendanceId, eventId, userId, amount, currency, pricingType, paymentProvider,
-    ) as any;
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
+
+    // Check if a payment already exists (auto-created via NATS for paid events)
+    const existing = await this.paymentsService.findByAttendanceId(attendanceId);
+    if (existing) {
+      // Return existing payment — the client can then confirm it
+      return existing as any;
+    }
+
+    // For paid events, payments are auto-created via NATS when attending.
+    // If no payment exists yet, it means the event is FREE or NATS hasn't processed yet.
+    throw new Error('No pending payment found for this attendance. Payments are auto-created when registering for paid events.');
   }
 
   @Mutation(() => Payment)

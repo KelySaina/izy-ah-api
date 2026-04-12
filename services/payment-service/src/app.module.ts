@@ -6,8 +6,9 @@ import { PaymentsModule } from './payments/payments.module';
 import { AttendancePaymentExtension } from './payments/models/attendance-extension.model';
 import { PrismaModule } from './prisma/prisma.module';
 import { NatsModule } from './nats/nats.module';
+import { GrpcClientModule } from './grpc/grpc-client.module';
 import { HealthModule } from './health/health.module';
-import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
+import { CorrelationIdMiddleware, UserContextMiddleware } from '@eventhub/shared-utils';
 
 @Module({
   imports: [
@@ -22,12 +23,13 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
     }),
     PrismaModule,
     NatsModule,
+    GrpcClientModule,
     PaymentsModule,
     HealthModule,
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+    consumer.apply(CorrelationIdMiddleware, UserContextMiddleware).forRoutes('*');
   }
 }

@@ -41,9 +41,22 @@ export class PaymentsConsumer implements OnModuleInit {
         try {
           const data = JSON.parse(new TextDecoder().decode(msg.data));
 
-          if (data.type === NATS_SUBJECTS.ATTENDANCE_REGISTERED && data.data.pricingType !== 'FREE') {
+          if (data.type === NATS_SUBJECTS.ATTENDANCE_REGISTERED && data.data.pricingType && data.data.pricingType !== 'FREE') {
             // Auto-initiate payment for non-free events
-            console.log(`Initiating payment for attendance ${data.data.attendanceId}`);
+            console.log(`Auto-initiating payment for attendance ${data.data.attendanceId}, pricingType=${data.data.pricingType}`);
+            try {
+              await this.paymentsService.initiatePayment(
+                data.data.attendanceId,
+                data.data.eventId,
+                data.data.userId,
+                data.data.price || 0,
+                data.data.currency || 'EUR',
+                data.data.pricingType,
+              );
+              console.log(`Payment created for attendance ${data.data.attendanceId}`);
+            } catch (err: any) {
+              console.error(`Failed to create payment for attendance ${data.data.attendanceId}:`, err.message);
+            }
           }
 
           if (data.type === NATS_SUBJECTS.ATTENDANCE_CANCELLED) {

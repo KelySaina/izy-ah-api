@@ -61,11 +61,12 @@ export class EventLocationResolver {
 
   @ResolveField(() => Location)
   async location(@Parent() event: EventLocationExtension): Promise<Location | null> {
+    if (!event.locationId) return null;
     return this.locationsService.findById(event.locationId) as any;
   }
 
   @ResolveReference()
-  async resolveReference(reference: { __typename: string; id: string }) {
-    return { __typename: 'Event', id: reference.id };
+  async resolveReference(reference: { __typename: string; id: string; locationId?: string }) {
+    return reference;
   }
 }

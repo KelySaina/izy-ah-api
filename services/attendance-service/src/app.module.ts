@@ -9,7 +9,7 @@ import { GrpcClientModule } from './grpc/grpc-client.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { NatsModule } from './nats/nats.module';
 import { HealthModule } from './health/health.module';
-import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
+import { CorrelationIdMiddleware, UserContextMiddleware } from '@eventhub/shared-utils';
 
 @Module({
   imports: [
@@ -31,6 +31,6 @@ import { CorrelationIdMiddleware } from '@eventhub/shared-utils';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CorrelationIdMiddleware).forRoutes('*');
+    consumer.apply(CorrelationIdMiddleware, UserContextMiddleware).forRoutes('*');
   }
 }

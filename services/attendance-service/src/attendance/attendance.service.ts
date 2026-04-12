@@ -11,7 +11,7 @@ export class AttendanceService {
     private readonly nats: NatsService,
   ) {}
 
-  async attendEvent(eventId: string, userId: string, maxAttendees: number | null) {
+  async attendEvent(eventId: string, userId: string, maxAttendees: number | null, eventContext?: { pricingType: string; price: number; currency: string }) {
     // Check if already attending
     const existing = await this.prisma.attendance.findUnique({
       where: { eventId_userId: { eventId, userId } },
@@ -57,6 +57,9 @@ export class AttendanceService {
             userId,
             currentAttendees: activeCount + 1,
             maxAttendees,
+            pricingType: eventContext?.pricingType,
+            price: eventContext?.price,
+            currency: eventContext?.currency,
           },
         });
 

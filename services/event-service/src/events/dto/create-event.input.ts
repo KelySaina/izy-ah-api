@@ -1,7 +1,8 @@
 import { InputType, Field, Int, Float, registerEnumType } from '@nestjs/graphql';
-import { IsString, IsOptional, IsEnum, IsInt, IsNumber, Min, IsBoolean, MaxLength, IsArray, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsInt, IsNumber, Min, IsBoolean, MaxLength, IsArray, IsDate } from 'class-validator';
 import { EventType, PricingType } from '@eventhub/shared-types';
 import { GraphQLJSON } from 'graphql-scalars';
+import { Type } from 'class-transformer';
 
 @InputType()
 export class CreateEventInput {
@@ -20,12 +21,14 @@ export class CreateEventInput {
   type!: EventType;
 
   @Field()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   startDate!: Date;
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @Type(() => Date)
+  @IsDate()
   endDate?: Date;
 
   @Field(() => GraphQLJSON, { nullable: true })
