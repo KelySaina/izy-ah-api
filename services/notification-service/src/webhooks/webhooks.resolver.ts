@@ -3,14 +3,18 @@ import { Webhook, WebhookDelivery } from './models/webhook.model';
 import { WebhookDeliveryConnection } from './models/webhook-delivery-connection.model';
 import { WebhooksService } from './webhooks.service';
 import { WebhookEventType } from '@eventhub/shared-types';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @Resolver(() => Webhook)
 export class WebhooksResolver {
   constructor(private readonly webhooksService: WebhooksService) {}
 
   @Query(() => [Webhook])
-  async myWebhooks(): Promise<Webhook[]> {
-    const userId = 'placeholder-user-id'; // from auth context
+  async myWebhooks(
+    @CurrentUser() user?: { userId: string },
+  ): Promise<Webhook[]> {
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.webhooksService.findByUserId(userId) as any;
   }
 
@@ -28,8 +32,10 @@ export class WebhooksResolver {
     @Args('url') url: string,
     @Args('events', { type: () => [WebhookEventType] }) events: WebhookEventType[],
     @Args('secret', { nullable: true }) secret?: string,
+    @CurrentUser() user?: { userId: string },
   ): Promise<Webhook> {
-    const userId = 'placeholder-user-id';
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.webhooksService.register(userId, url, events, secret) as any;
   }
 
@@ -39,20 +45,30 @@ export class WebhooksResolver {
     @Args('url', { nullable: true }) url?: string,
     @Args('events', { type: () => [WebhookEventType], nullable: true }) events?: WebhookEventType[],
     @Args('isActive', { nullable: true }) isActive?: boolean,
+    @CurrentUser() user?: { userId: string },
   ): Promise<Webhook> {
-    const userId = 'placeholder-user-id';
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.webhooksService.update(id, userId, { url, events, isActive }) as any;
   }
 
   @Mutation(() => Boolean)
-  async deleteWebhook(@Args('id') id: string): Promise<boolean> {
-    const userId = 'placeholder-user-id';
+  async deleteWebhook(
+    @Args('id') id: string,
+    @CurrentUser() user?: { userId: string },
+  ): Promise<boolean> {
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.webhooksService.delete(id, userId);
   }
 
   @Mutation(() => WebhookDelivery)
-  async testWebhook(@Args('id') id: string): Promise<WebhookDelivery> {
-    const userId = 'placeholder-user-id';
+  async testWebhook(
+    @Args('id') id: string,
+    @CurrentUser() user?: { userId: string },
+  ): Promise<WebhookDelivery> {
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.webhooksService.testWebhook(id, userId) as any;
   }
 }

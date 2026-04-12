@@ -7,21 +7,22 @@ export class EventGrpcController {
   constructor(private readonly eventsService: EventsService) {}
 
   @GrpcMethod('EventService', 'GetEventDetails')
-  async getEventDetails(data: { event_id: string }) {
-    const event = await this.eventsService.findById(data.event_id);
+  async getEventDetails(data: any) {
+    const eventId = data?.eventId || data?.event_id || '';
+    const event = await this.eventsService.findById(eventId);
     if (!event) {
       return {
         id: '',
         title: '',
         status: '',
-        pricing_type: '',
+        pricingType: '',
         price: 0,
         currency: '',
-        min_attendees: 0,
-        max_attendees: null,
-        current_attendees: 0,
-        organizer_id: '',
-        location_id: '',
+        minAttendees: 0,
+        maxAttendees: null,
+        currentAttendees: 0,
+        organizerId: '',
+        locationId: '',
       };
     }
 
@@ -29,14 +30,14 @@ export class EventGrpcController {
       id: event.id,
       title: event.title,
       status: event.status,
-      pricing_type: event.pricingType,
+      pricingType: event.pricingType,
       price: event.price ? Number(event.price) : 0,
       currency: event.currency,
-      min_attendees: event.minAttendees,
-      max_attendees: event.maxAttendees ?? undefined,
-      current_attendees: event.currentAttendees,
-      organizer_id: event.organizerId,
-      location_id: event.locationId,
+      minAttendees: event.minAttendees,
+      maxAttendees: event.maxAttendees ?? undefined,
+      currentAttendees: event.currentAttendees,
+      organizerId: event.organizerId,
+      locationId: event.locationId,
     };
   }
 }

@@ -16,8 +16,9 @@ export class GrpcController {
   }
 
   @GrpcMethod('AuthService', 'VerifyApiKey')
-  async verifyApiKey(data: { api_key: string }) {
-    const apiKey = await this.apiKeysService.verifyApiKey(data.api_key);
+  async verifyApiKey(data: { api_key?: string; apiKey?: string }) {
+    const rawKey = data.apiKey || data.api_key || '';
+    const apiKey = await this.apiKeysService.verifyApiKey(rawKey);
     if (!apiKey) {
       return { valid: false, user_id: '', scopes: [] };
     }
@@ -29,8 +30,9 @@ export class GrpcController {
   }
 
   @GrpcMethod('AuthService', 'GetUser')
-  async getUser(data: { user_id: string }) {
-    const user = await this.authService.getUserById(data.user_id);
+  async getUser(data: { user_id?: string; userId?: string }) {
+    const uid = data.userId || data.user_id || '';
+    const user = await this.authService.getUserById(uid);
     if (!user) return { id: '', email: '', name: '', role: '' };
     return {
       id: user.id,

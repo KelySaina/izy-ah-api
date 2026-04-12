@@ -34,6 +34,8 @@ export class ApiKeysService {
       timestamp: new Date().toISOString(),
       correlationId: uuid(),
       data: { apiKeyId: apiKey.id, userId, scopes },
+    }).catch((err) => {
+      console.warn('Failed to publish apikey.created event:', err.message);
     });
 
     return {

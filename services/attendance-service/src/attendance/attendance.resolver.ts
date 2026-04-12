@@ -24,11 +24,12 @@ export class AttendanceResolver {
     @Args('eventId') eventId: string,
     @CurrentUser() user?: { userId: string },
   ): Promise<Attendance> {
-    const userId = user?.userId || 'placeholder-user-id';
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     const eventDetails = await this.eventGrpcClient.getEventDetails(eventId);
-    const maxAttendees = eventDetails.max_attendees ?? null;
+    const maxAttendees = eventDetails.maxAttendees ?? null;
     const eventContext = {
-      pricingType: eventDetails.pricing_type,
+      pricingType: eventDetails.pricingType,
       price: eventDetails.price,
       currency: eventDetails.currency,
     };
@@ -40,7 +41,8 @@ export class AttendanceResolver {
     @Args('eventId') eventId: string,
     @CurrentUser() user?: { userId: string },
   ): Promise<boolean> {
-    const userId = user?.userId || 'placeholder-user-id';
+    const userId = user?.userId;
+    if (!userId) throw new Error('Authentication required');
     return this.attendanceService.cancelAttendance(eventId, userId);
   }
 

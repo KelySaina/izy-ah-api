@@ -4,21 +4,21 @@ import { join } from 'path';
 import { Observable, lastValueFrom } from 'rxjs';
 
 interface EventServiceGrpc {
-  getEventDetails(data: { event_id: string }): Observable<EventDetailsResponse>;
+  getEventDetails(data: { eventId: string }): Observable<EventDetailsResponse>;
 }
 
 export interface EventDetailsResponse {
   id: string;
   title: string;
   status: string;
-  pricing_type: string;
+  pricingType: string;
   price: number;
   currency: string;
-  min_attendees: number;
-  max_attendees?: number;
-  current_attendees: number;
-  organizer_id: string;
-  location_id: string;
+  minAttendees: number;
+  maxAttendees?: number;
+  currentAttendees: number;
+  organizerId: string;
+  locationId: string;
 }
 
 @Injectable()
@@ -40,6 +40,6 @@ export class EventGrpcClient implements OnModuleInit {
   }
 
   async getEventDetails(eventId: string): Promise<EventDetailsResponse> {
-    return lastValueFrom(this.eventService.getEventDetails({ event_id: eventId }));
+    return lastValueFrom(this.eventService.getEventDetails({ eventId }));
   }
 }

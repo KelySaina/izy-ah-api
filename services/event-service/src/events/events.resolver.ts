@@ -72,7 +72,8 @@ export class EventsResolver {
     @Args('input') input: CreateEventInput,
     @CurrentUser() user?: { userId: string },
   ): Promise<Event> {
-    const organizerId = user?.userId || 'placeholder-organizer-id';
+    const organizerId = user?.userId;
+    if (!organizerId) throw new Error('Authentication required');
     return this.eventsService.create(input, organizerId) as any;
   }
 
